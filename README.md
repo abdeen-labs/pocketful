@@ -99,6 +99,10 @@ One-shot passes are held only in memory and expire after 15 minutes by default. 
 
 Pocketful requires no account. The server builds and signs passes in memory, retaining downloads for 15 minutes by default. Updatable pass specifications and device registrations are stored in SQLite. When configured, Hark receives the pass description and download URL for the notification. Signing certificates stay on the server.
 
+## License
+
+[MIT](LICENSE).
+
 <div align="center">
 
 <picture>
