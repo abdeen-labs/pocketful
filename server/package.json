@@ -2,7 +2,7 @@
   "name": "pocketful-server",
   "version": "1.0.0",
   "private": true,
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "description": "Builds, signs and serves Apple Wallet passes from a JSON spec",
   "main": "dist/index.js",
   "engines": {

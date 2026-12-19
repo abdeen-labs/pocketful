@@ -101,7 +101,7 @@ Pocketful requires no account. The server builds and signs passes in memory, ret
 
 ## License
 
-[MIT](LICENSE).
+[GNU Affero General Public License v3.0](LICENSE). Copyright 2026 Abdeen Industries.
 
 <div align="center">
 
