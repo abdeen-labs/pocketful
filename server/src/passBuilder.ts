@@ -28,10 +28,8 @@ function styleDictionary(
     secondaryFields: fields.secondary ?? [],
     auxiliaryFields: fields.auxiliary ?? [],
     backFields: fields.back ?? [],
+    additionalInfoFields: fields.additionalInfo ?? [],
   };
-  if (style === "eventTicket") {
-    body.additionalInfoFields = fields.additionalInfo ?? [];
-  }
   if (style === "boardingPass") {
     body.transitType = transitType ?? "PKTransitTypeGeneric";
   }
@@ -162,6 +160,13 @@ export async function buildPass(
     signerKey: config.certs.signerKey,
     signerKeyPassphrase: config.certs.signerKeyPassphrase,
   });
+
+  // passkit-generator imports additionalInfoFields from pass.json for event
+  // tickets alone, so hand them to every other style directly.
+  for (const entry of [{ style: spec.style, fields: validated.fields }, ...validated.additionalStyles]) {
+    const target = pass.types.find(({ type }) => type === entry.style)?.additionalInfoFields;
+    if (target?.length === 0) target.push(...(entry.fields.additionalInfo ?? []));
+  }
 
   if (spec.preferredStyleSchemes?.length) {
     pass.preferredStyleSchemes = spec.preferredStyleSchemes;

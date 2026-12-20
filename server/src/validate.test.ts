@@ -463,12 +463,6 @@ const REJECTIONS: Rejection[] = [
     fragment: "requires the poster event-ticket style",
   },
   {
-    name: "additionalInfo fields on a non-eventTicket style",
-    spec: { ...validSpec(), fields: { additionalInfo: [field("x")] } },
-    status: 400,
-    fragment: "additionalInfo fields require the eventTicket style",
-  },
-  {
     name: "an icon whose bytes are not an image",
     spec: { ...validSpec(), images: { icon: Buffer.from("not a png at all") } },
     status: 400,
@@ -796,11 +790,6 @@ const ADDITIONAL_STYLE_REJECTIONS: { name: string; spec: unknown; fragment: stri
     name: "footer fields on a non-posterGeneric additional style",
     spec: { ...validSpec(), additionalStyles: [{ style: "coupon", fields: { footer: [field("x")] } }] },
     fragment: "additionalStyles\\[0\\]: footer fields require the posterGeneric style",
-  },
-  {
-    name: "additionalInfo fields on a non-eventTicket additional style",
-    spec: { ...validSpec(), additionalStyles: [{ style: "coupon", fields: { additionalInfo: [field("x")] } }] },
-    fragment: "additionalStyles\\[0\\]: additionalInfo fields require the eventTicket style",
   },
   {
     name: "two footer fields on a posterGeneric additional style",

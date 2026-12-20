@@ -12,6 +12,7 @@ const config = {
   passTypeIdentifier: "pass.test.pocketful",
   teamIdentifier: "TESTTEAM01",
   organizationName: "Pocketful",
+  certs: { wwdr: Buffer.from("dummy"), signerCert: Buffer.from("dummy"), signerKey: Buffer.from("dummy") },
 } as Config;
 
 function styleKeys(json: Record<string, unknown>): string[] {
@@ -28,6 +29,7 @@ test("emits one dictionary per style, each carrying only what its style owns", a
       images: { icon: icon(), background: icon() },
       fields: {
         primary: [{ key: "name", value: "Jane" }],
+        additionalInfo: [{ key: "perks", value: "Free parking" }],
         footer: [{ key: "tier", value: "Gold" }],
       },
       additionalStyles: [
@@ -55,6 +57,7 @@ test("emits one dictionary per style, each carrying only what its style owns", a
     secondaryFields: [],
     auxiliaryFields: [],
     backFields: [],
+    additionalInfoFields: [{ key: "perks", value: "Free parking" }],
     footerFields: [{ key: "tier", value: "Gold" }],
   });
   assert.deepEqual(json.storeCard, {
@@ -63,6 +66,7 @@ test("emits one dictionary per style, each carrying only what its style owns", a
     secondaryFields: [],
     auxiliaryFields: [],
     backFields: [{ key: "terms", value: "Members only" }],
+    additionalInfoFields: [],
   });
   assert.deepEqual(json.boardingPass, {
     headerFields: [{ key: "gate", value: "4" }],
@@ -70,6 +74,7 @@ test("emits one dictionary per style, each carrying only what its style owns", a
     secondaryFields: [],
     auxiliaryFields: [],
     backFields: [],
+    additionalInfoFields: [],
     transitType: "PKTransitTypeTrain",
   });
 });
@@ -156,10 +161,7 @@ test("passkit-generator keeps location distances, sharing, the event zone and bo
       boardingPassOptions,
       options: { sharing, semantics: { eventTimeZone: "America/New_York" } },
     }),
-    {
-      ...config,
-      certs: { wwdr: Buffer.from("dummy"), signerCert: Buffer.from("dummy"), signerKey: Buffer.from("dummy") },
-    }
+    config
   );
   const { props } = signing.mock.calls[0].this as PKPass;
   assert.deepEqual(props.locations, [location]);
@@ -167,6 +169,27 @@ test("passkit-generator keeps location distances, sharing, the event zone and bo
   assert.equal(props.semantics?.eventTimeZone, "America/New_York");
   assert.equal(props.trackBagsURL, boardingPassOptions.trackBagsURL);
   assert.equal(props.businessChatIdentifier, boardingPassOptions.businessChatIdentifier);
+});
+
+test("additional info reaches the signed pass on every style", async (t) => {
+  const signing = t.mock.method(PKPass.prototype, "getAsBuffer", () => Buffer.alloc(0));
+  const info = (style: string) => ({ additionalInfo: [{ key: "info", value: style }] });
+  const others = ["generic", "storeCard", "coupon", "eventTicket", "boardingPass"];
+  await buildPass(
+    await validate({
+      style: "posterGeneric",
+      description: "Membership",
+      images: { icon: icon(), background: icon() },
+      fields: info("posterGeneric"),
+      additionalStyles: others.map((style) => ({ style, fields: info(style) })),
+    }),
+    config
+  );
+  const { types } = signing.mock.calls[0].this as PKPass;
+  assert.deepEqual(
+    Object.fromEntries(types.map(({ type, additionalInfoFields }) => [type, [...additionalInfoFields]])),
+    Object.fromEntries(["posterGeneric", ...others].map((style) => [style, info(style).additionalInfo]))
+  );
 });
 
 test("an updatable identity overrides the serial number and web service credentials", async () => {

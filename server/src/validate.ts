@@ -165,15 +165,12 @@ function validateFields(fields: unknown, path = "fields"): Partial<Record<FieldC
   return out;
 }
 
-/** The two category restrictions Wallet ties to a style, plus the poster footer cap. */
+/** Footer fields exist on posterGeneric alone, and its face renders one. */
 function assertFieldsFitStyle(
   fields: Partial<Record<FieldCategory, PassField[]>>,
   style: PassStyle,
   prefix = ""
 ): void {
-  if (fields.additionalInfo?.length && style !== "eventTicket") {
-    throw new ApiError(400, `${prefix}additionalInfo fields require the eventTicket style`);
-  }
   if (fields.footer?.length && style !== "posterGeneric") {
     throw new ApiError(400, `${prefix}footer fields require the posterGeneric style`);
   }
