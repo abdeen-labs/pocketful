@@ -556,9 +556,13 @@ const MAXIMAL_PASS_OPTIONS = {
   voided: true,
   userInfo: { orderId: "A-1042", tier: "gold" },
   sharingProhibited: true,
+  sharing: {
+    method: "PKPassSharingMethodURL",
+    url: "https://example.test/join",
+    text: "Join me",
+  },
   groupingIdentifier: "group-1",
   suppressStripShine: true,
-  maxDistance: 500,
   semantics: { eventName: "Test Event", venueName: "Test Hall" },
   webServiceURL: "https://passes.example.test",
   associatedStoreIdentifiers: [123456789],
@@ -597,9 +601,11 @@ const MAXIMAL_BOARDING_OPTIONS = {
   registerServiceAnimalURL: "https://example.test/service-animal",
   reportLostBagURL: "https://example.test/lost-bag",
   requestWheelchairURL: "https://example.test/wheelchair",
+  trackBagsURL: "https://example.test/track-bags",
   transitProviderEmail: "support@example.test",
   transitProviderPhoneNumber: "+1 800 555 0208",
   transitProviderWebsiteURL: "https://example.test",
+  businessChatIdentifier: "urn:biz:00000000-0000-0000-0000-000000000000",
 };
 
 test("accepts every allowlisted options key at once", async () => {
@@ -648,9 +654,50 @@ const OPTION_REJECTIONS: { name: string; spec: unknown; fragment: string }[] = [
     fragment: "eventTicketOptions.merchandiseURL must be an absolute URL",
   },
   {
-    name: "a negative maxDistance",
-    spec: { ...validSpec(), options: { maxDistance: -5 } },
-    fragment: "options.maxDistance must be a number greater than 0",
+    name: "a maxDistance outside a location, where Wallet ignores it",
+    spec: { ...validSpec(), options: { maxDistance: 50 } },
+    fragment: "options.maxDistance is not a recognized key",
+  },
+  {
+    name: "a location maxDistance of zero",
+    spec: { ...validSpec(), locations: [{ latitude: 40.7, longitude: -74, maxDistance: 0 }] },
+    fragment: "locations\\[0\\].maxDistance must be a number greater than 0",
+  },
+  {
+    name: "a non-numeric location maxDistance",
+    spec: { ...validSpec(), locations: [{ latitude: 40.7, longitude: -74, maxDistance: "50" }] },
+    fragment: "locations\\[0\\].maxDistance must be",
+  },
+  {
+    name: "an unknown sharing method",
+    spec: { ...validSpec(), options: { sharing: { method: "link" } } },
+    fragment: "options.sharing.method must be one of",
+  },
+  {
+    name: "an unrecognized sharing key",
+    spec: { ...validSpec(), options: { sharing: { method: "PKPassSharingMethodPass", title: "x" } } },
+    fragment: "options.sharing.title is not a recognized key",
+  },
+  {
+    name: "URL sharing without a url",
+    spec: { ...validSpec(), options: { sharing: { method: "PKPassSharingMethodURL" } } },
+    fragment: "options.sharing.url must be a string",
+  },
+  {
+    name: "URL sharing over http",
+    spec: {
+      ...validSpec(),
+      options: { sharing: { method: "PKPassSharingMethodURL", url: "http://example.test" } },
+    },
+    fragment: "options.sharing.url must use https",
+  },
+  {
+    name: "a sharing url on a method that ignores it",
+    spec: {
+      ...validSpec(),
+      options: { sharing: { method: "PKPassSharingMethodDisabled", url: "https://example.test" } },
+    },
+    fragment: "require the PKPassSharingMethodURL method",
   },
   {
     name: "a non-array associatedStoreIdentifiers",

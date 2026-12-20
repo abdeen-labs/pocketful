@@ -9,6 +9,7 @@ import type {
   PassStyle,
   PersonalizationField,
   PreferredStyleScheme,
+  SharingMethod,
   TransitType,
 } from "./types";
 
@@ -291,6 +292,11 @@ function validateCollections(spec: PassSpec): void {
       if (location.latitude < -90 || location.latitude > 90 || location.longitude < -180 || location.longitude > 180) throw new ApiError(400, `locations[${index}] coordinates are out of range`);
       if (location.altitude !== undefined) assertFiniteNumber(location.altitude, `locations[${index}].altitude`);
       assertOptionalString(location.relevantText, `locations[${index}].relevantText`, 1_000);
+      // Wallet refuses the whole pass over a zero or negative distance.
+      if (location.maxDistance !== undefined) {
+        assertFiniteNumber(location.maxDistance, `locations[${index}].maxDistance`);
+        if (location.maxDistance <= 0) throw new ApiError(400, `locations[${index}].maxDistance must be a number greater than 0`);
+      }
     });
   }
 
@@ -501,7 +507,7 @@ type OptionRule =
   | { kind: "boolean" }
   | { kind: "string"; max?: number }
   | { kind: "storeIds" }
-  | { kind: "positiveNumber" }
+  | { kind: "sharing" }
   | { kind: "boundedObject"; max: number };
 
 const PASS_OPTION_RULES: Record<string, OptionRule> = {
@@ -509,9 +515,9 @@ const PASS_OPTION_RULES: Record<string, OptionRule> = {
   voided: { kind: "boolean" },
   userInfo: { kind: "boundedObject", max: 4_096 },
   sharingProhibited: { kind: "boolean" },
+  sharing: { kind: "sharing" },
   groupingIdentifier: { kind: "string" },
   suppressStripShine: { kind: "boolean" },
-  maxDistance: { kind: "positiveNumber" },
   // Semantics stay unvalidated beyond shape and size: Apple's semantic-tag
   // vocabulary is large and versioned, and validateModernStyleRequirements
   // already asserts the keys the modern styles need.
@@ -557,12 +563,45 @@ const BOARDING_PASS_OPTION_RULES: Record<string, OptionRule> = {
   registerServiceAnimalURL: { kind: "httpsUrl" },
   reportLostBagURL: { kind: "httpsUrl" },
   requestWheelchairURL: { kind: "httpsUrl" },
+  trackBagsURL: { kind: "httpsUrl" },
   transitProviderEmail: { kind: "email" },
   transitProviderPhoneNumber: { kind: "phone" },
   transitProviderWebsiteURL: { kind: "httpsUrl" },
+  businessChatIdentifier: { kind: "string", max: 200 },
 };
 
+const SHARING_METHODS: SharingMethod[] = [
+  "PKPassSharingMethodPass",
+  "PKPassSharingMethodURL",
+  "PKPassSharingMethodDisabled",
+];
+
 const SCRIPT_SCHEMES = new Set(["javascript:", "data:", "vbscript:"]);
+
+function sharingError(value: unknown, path: string): string | null {
+  if (!isRecord(value)) return `${path} must be an object`;
+  for (const key of Object.keys(value)) {
+    if (!["method", "url", "text"].includes(key)) {
+      return `${path}.${key} is not a recognized key`;
+    }
+  }
+  if (!SHARING_METHODS.includes(value.method as SharingMethod)) {
+    return `${path}.method must be one of ${SHARING_METHODS.join(", ")}`;
+  }
+  // Wallet reads url and text for the URL method alone; reject them elsewhere
+  // instead of signing a pass that silently shares something else.
+  if (value.method !== "PKPassSharingMethodURL") {
+    return value.url === undefined && value.text === undefined
+      ? null
+      : `${path}.url and ${path}.text require the PKPassSharingMethodURL method`;
+  }
+  return (
+    optionRuleError(value.url, `${path}.url`, { kind: "httpsUrl" }) ??
+    (value.text === undefined
+      ? null
+      : optionRuleError(value.text, `${path}.text`, { kind: "string", max: 1_000 }))
+  );
+}
 
 function optionRuleError(
   value: unknown,
@@ -628,11 +667,8 @@ function optionRuleError(
         return `${path} must be an array of positive integers`;
       }
       return null;
-    case "positiveNumber":
-      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-        return `${path} must be a number greater than 0`;
-      }
-      return null;
+    case "sharing":
+      return sharingError(value, path);
     case "boundedObject":
       if (!isRecord(value)) return `${path} must be an object`;
       if (JSON.stringify(value).length > rule.max) {

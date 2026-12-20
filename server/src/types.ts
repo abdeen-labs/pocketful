@@ -99,6 +99,12 @@ export interface LocationSpec {
   longitude: number;
   altitude?: number;
   relevantText?: string;
+  /**
+   * Meters within which the pass counts as nearby. Only narrows the style's
+   * default radius (1500 m for eventTicket and boardingPass, 100 m otherwise).
+   * Wallet reads it per location and ignores it at the pass root.
+   */
+  maxDistance?: number;
 }
 
 export interface BeaconSpec {
@@ -141,14 +147,32 @@ export type PreferredStyleScheme =
   | "boardingPass"
   | "semanticBoardingPass";
 
+export type SharingMethod =
+  | "PKPassSharingMethodPass"
+  | "PKPassSharingMethodURL"
+  | "PKPassSharingMethodDisabled";
+
+/**
+ * What the pass's Share button does: share the pass file, share a link
+ * instead, or disappear. Undocumented by Apple; url and text belong to
+ * PKPassSharingMethodURL, which requires url.
+ */
+export interface PassSharing {
+  method: SharingMethod;
+  url?: string;
+  /** Shared ahead of url; third-party share targets usually drop it. */
+  text?: string;
+}
+
 export interface PassOptions {
   appLaunchURL?: string;
   voided?: boolean;
   userInfo?: JsonObject;
+  /** Wins over `sharing` when true. */
   sharingProhibited?: boolean;
+  sharing?: PassSharing;
   groupingIdentifier?: string;
   suppressStripShine?: boolean;
-  maxDistance?: number;
   semantics?: JsonObject;
   webServiceURL?: string;
   associatedStoreIdentifiers?: number[];
@@ -240,9 +264,12 @@ export interface BoardingPassOptions {
   registerServiceAnimalURL?: string;
   reportLostBagURL?: string;
   requestWheelchairURL?: string;
+  trackBagsURL?: string;
   transitProviderEmail?: string;
   transitProviderPhoneNumber?: string;
   transitProviderWebsiteURL?: string;
+  /** Messages for Business identifier; adds a Message quick action. */
+  businessChatIdentifier?: string;
 }
 
 export interface PassSpec {

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PKPass } from "passkit-generator";
 import sharp from "sharp";
 import type { Config } from "./config";
-import { buildPassFiles, buildPassJson } from "./passBuilder";
+import { buildPass, buildPassFiles, buildPassJson } from "./passBuilder";
 import { SOURCE_PNG, validate } from "./testSupport";
 
 const icon = () => SOURCE_PNG;
@@ -134,6 +135,38 @@ test("a place featured action reaches pass.json with its placeIdentifier and no 
     { identifier: "directions", type: "place", placeIdentifier: "I0000000000000000" },
     { identifier: "shop", type: "shop", url: "https://example.com/shop" },
   ]);
+});
+
+// passkit-generator strips keys missing from its schemas without an error, so
+// check what it is about to sign rather than what it was handed.
+test("passkit-generator keeps location distances, sharing, the event zone and boarding links", async (t) => {
+  const signing = t.mock.method(PKPass.prototype, "getAsBuffer", () => Buffer.alloc(0));
+  const sharing = { method: "PKPassSharingMethodURL", url: "https://example.test/join", text: "Join me" };
+  const location = { latitude: 40.7505, longitude: -73.9934, maxDistance: 50 };
+  const boardingPassOptions = {
+    trackBagsURL: "https://example.test/track-bags",
+    businessChatIdentifier: "urn:biz:00000000-0000-0000-0000-000000000000",
+  };
+  await buildPass(
+    await validate({
+      style: "boardingPass",
+      description: "Flight",
+      images: { icon: icon() },
+      locations: [location],
+      boardingPassOptions,
+      options: { sharing, semantics: { eventTimeZone: "America/New_York" } },
+    }),
+    {
+      ...config,
+      certs: { wwdr: Buffer.from("dummy"), signerCert: Buffer.from("dummy"), signerKey: Buffer.from("dummy") },
+    }
+  );
+  const { props } = signing.mock.calls[0].this as PKPass;
+  assert.deepEqual(props.locations, [location]);
+  assert.deepEqual(props.sharing, sharing);
+  assert.equal(props.semantics?.eventTimeZone, "America/New_York");
+  assert.equal(props.trackBagsURL, boardingPassOptions.trackBagsURL);
+  assert.equal(props.businessChatIdentifier, boardingPassOptions.businessChatIdentifier);
 });
 
 test("an updatable identity overrides the serial number and web service credentials", async () => {

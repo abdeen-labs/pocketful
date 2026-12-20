@@ -183,11 +183,12 @@ minute per client.
 The pass spec mirrors the pass-building surface of the installed
 `passkit-generator` version: formatted/date/number fields, multiple barcode
 fallbacks, additional style dictionaries so an iOS 27 poster pass still installs
-on older systems, locations, beacons, old and new relevant dates, expiration,
-NFC, pass and field semantics, app and web-service behavior, localized strings
-and media, personalization, poster event and enhanced boarding actions, iOS 27
-featured actions, and iOS 26 upcoming-pass information. Signing identity and
-certificates are server-owned; the spec cannot supply them.
+on older systems, locations with per-location distances, beacons, old and new
+relevant dates, expiration, NFC, pass and field semantics, sharing behavior, app
+and web-service behavior, localized strings and media, personalization, poster
+event and enhanced boarding actions, iOS 27 featured actions, and iOS 26
+upcoming-pass information. Signing identity and certificates are server-owned;
+the spec cannot supply them.
 
 ### Run the server locally (optional)
 
