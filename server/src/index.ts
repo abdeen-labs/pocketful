@@ -1,6 +1,7 @@
+import { isIP } from "node:net";
 import path from "node:path";
 import express from "express";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { loadConfig, type Config } from "./config";
 import { initDb } from "./db";
 import { fillUpload } from "./imageSources";
@@ -11,6 +12,17 @@ import { secretsMatch } from "./updatable";
 import { ApiError, MAX_IMAGE_BYTES } from "./validate";
 import { walletWebServiceRouter } from "./webService";
 
+/**
+ * Whose requests the rate limit counts together. Behind Cloudflare, Railway
+ * sets X-Forwarded-For to Cloudflare's address, which visitors share, so the
+ * visitor's own comes from CF-Connecting-IP. A caller that doesn't go through
+ * Cloudflare can fake that header, so only the rate limit may use it.
+ */
+function rateLimitKey(req: express.Request): string {
+  const visitor = req.get("cf-connecting-ip") ?? "";
+  return ipKeyGenerator(isIP(visitor) ? visitor : (req.ip ?? ""));
+}
+
 /** The full app minus startup: importable by tests without a listener or env. */
 export function createApp(config: Config): express.Express {
   const app = express();
@@ -18,8 +30,8 @@ export function createApp(config: Config): express.Express {
   const passes = createPassService(config);
   const publicDir = path.join(__dirname, "../public");
   // Railway terminates TLS at its proxy; trust it so req.protocol is https.
-  // NOTE: `trust proxy: true` means req.ip comes from X-Forwarded-For, which a
-  // client can spoof.
+  // NOTE: `trust proxy: true` also takes req.ip from X-Forwarded-For. Railway
+  // replaces what a client sends there; another host's proxy may not.
   app.set("trust proxy", true);
 
   function requireApiToken(req: express.Request): void {
@@ -39,6 +51,7 @@ export function createApp(config: Config): express.Express {
   const limiter = rateLimit({
     windowMs: 60_000,
     limit: 120,
+    keyGenerator: rateLimitKey,
     standardHeaders: "draft-7",
     legacyHeaders: false,
   });

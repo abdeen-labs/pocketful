@@ -208,3 +208,31 @@ test("the public surface is rate limited after 120 requests in a minute", async 
     local.close();
   }
 });
+
+test("the rate limit counts each visitor behind Cloudflare separately", async () => {
+  const dataDir = mkdtempSync(path.join(tmpdir(), "pocketful-ratelimit-"));
+  initDb(dataDir);
+  const local = createApp(testConfig(dataDir)).listen(0);
+  await new Promise((resolve) => local.once("listening", resolve));
+  const port = (local.address() as AddressInfo).port;
+  const remaining = async (headers: Record<string, string>) => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/passes/nope`, { headers });
+    return Number(/remaining=(\d+)/.exec(res.headers.get("ratelimit") ?? "")?.[1]);
+  };
+  try {
+    // One Cloudflare address, two visitors.
+    const edge = { "x-forwarded-for": "172.70.0.1" };
+    assert.equal(await remaining({ ...edge, "cf-connecting-ip": "203.0.113.1" }), 119);
+    assert.equal(await remaining({ ...edge, "cf-connecting-ip": "203.0.113.2" }), 119);
+    // The first visitor again, through another Cloudflare address.
+    assert.equal(
+      await remaining({ "x-forwarded-for": "172.70.0.2", "cf-connecting-ip": "203.0.113.1" }),
+      118
+    );
+    // Without a usable header, the proxy's address counts.
+    assert.equal(await remaining(edge), 119);
+    assert.equal(await remaining({ ...edge, "cf-connecting-ip": "nonsense" }), 118);
+  } finally {
+    local.close();
+  }
+});
