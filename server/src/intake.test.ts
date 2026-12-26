@@ -173,6 +173,13 @@ test("an upload over 4 MB is refused by its parser", async () => {
   assert.equal(res.status, 413);
 });
 
+test("a pass creation without a JSON body is a 400, not a 500", async () => {
+  // Express leaves req.body undefined when no parser ran.
+  const res = await fetch(`${base}/api/passes`, { method: "POST", headers: authed });
+  assert.equal(res.status, 400);
+  assert.match(((await res.json()) as { error: string }).error, /must be a JSON object/);
+});
+
 test("a pass body over 1 MB is refused now that images travel as refs", async () => {
   const res = await fetch(`${base}/api/passes`, {
     method: "POST",

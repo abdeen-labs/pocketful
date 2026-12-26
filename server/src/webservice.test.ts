@@ -145,6 +145,15 @@ test("unknown serial with a valid-looking token returns 401, not 404", async () 
   assert.equal(res.status, 401);
 });
 
+test("registering without a body returns 400", async () => {
+  // Express leaves req.body undefined when no parser ran.
+  const res = await fetch(registrationUrl("device-a"), {
+    method: "POST",
+    headers: { authorization: `ApplePass ${AUTH_TOKEN}` },
+  });
+  assert.equal(res.status, 400);
+});
+
 test("polling a device with no registrations returns 204", async () => {
   const res = await poll("device-never-registered");
   assert.equal(res.status, 204);

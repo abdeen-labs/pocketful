@@ -14,7 +14,10 @@ import { ApiError } from "./validate";
 // https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes
 // Every response shape and status code here is dictated by that spec.
 
-function authenticatedPass(req: Request, config: Config): PassRecord {
+function authenticatedPass(
+  req: Request<{ passTypeIdentifier: string; serialNumber: string }>,
+  config: Config
+): PassRecord {
   const { passTypeIdentifier, serialNumber } = req.params;
   if (passTypeIdentifier !== config.passTypeIdentifier) {
     throw new ApiError(401, "Unknown pass type identifier");

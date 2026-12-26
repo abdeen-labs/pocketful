@@ -1,6 +1,6 @@
 import path from "node:path";
 import express from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { loadConfig, type Config } from "./config";
 import { initDb } from "./db";
 import { fillUpload } from "./imageSources";
@@ -16,7 +16,7 @@ export function createApp(config: Config): express.Express {
   const app = express();
   app.disable("x-powered-by");
   const passes = createPassService(config);
-  const docsPath = path.join(__dirname, "../public/index.html");
+  const publicDir = path.join(__dirname, "../public");
   // Railway terminates TLS at its proxy; trust it so req.protocol is https.
   // NOTE: `trust proxy: true` means req.ip comes from X-Forwarded-For, which a
   // client can spoof.
@@ -102,7 +102,9 @@ export function createApp(config: Config): express.Express {
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "X-Content-Type-Options": "nosniff",
       })
-      .sendFile(docsPath);
+      // An absolute path would 404 when any parent folder starts with a dot;
+      // the check skips `root`.
+      .sendFile("index.html", { root: publicDir });
   });
 
   app.post("/api/passes", passJson, async (req, res, next) => {
@@ -270,7 +272,9 @@ if (require.main === module) {
     );
   }
   const app = createApp(config);
-  app.listen(config.port, () => {
+  app.listen(config.port, (err) => {
+    // Express calls this for a failed listen too, e.g. a port already in use.
+    if (err) throw err;
     console.log(`pocketful server listening on :${config.port}`);
   });
 }

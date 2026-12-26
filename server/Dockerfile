@@ -6,7 +6,7 @@
 # does not put npm's bundled node-gyp on the script PATH, and better-sqlite3's
 # binding.gyp triggers an implicit `node-gyp rebuild`.
 # ---------------------------------------------------------------------------
-FROM node:22-trixie-slim AS build
+FROM node:lts-trixie-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
   && rm -rf /var/lib/apt/lists/* \
   && npm install -g bun node-gyp
@@ -25,7 +25,7 @@ RUN rm -rf node_modules && bun install --frozen-lockfile --production
 # there (e.g. a Railway Volume) and the DATA_DIR default picks it up.
 # No VOLUME instruction: Railway rejects it; volumes are attached in service config.
 # ---------------------------------------------------------------------------
-FROM node:22-trixie-slim AS runtime
+FROM node:lts-trixie-slim AS runtime
 ENV NODE_ENV=production
 ENV DATA_DIR=/data
 WORKDIR /app
